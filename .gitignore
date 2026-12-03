@@ -1,0 +1,29 @@
+# Dependencies and generated output
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+
+# Local environment and secrets
+.env*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Logs and editor/OS files
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Local database files
+/prisma/*.db
+/prisma/*.db-journal
+
+# User uploads (keep the empty directory marker)
+/uploads/*
+!/uploads/.gitkeep

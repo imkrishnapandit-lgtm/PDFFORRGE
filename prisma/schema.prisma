@@ -1,0 +1,103 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String?
+  plan         String    @default("free") // free | pro | business
+  role         String    @default("user") // user | admin
+  avatarUrl    String?
+  createdAt    DateTime  @default(now())
+
+  files   File[]
+  apiKeys ApiKey[]
+  jobs    ProcessingJob[]
+  aiConversations AIConversation[]
+}
+
+model EmailOtp {
+  id         String   @id @default(cuid())
+  email      String
+  purpose    String   // login | register
+  codeHash   String
+  attempts   Int      @default(0)
+  verifiedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([email, purpose, createdAt])
+}
+
+model File {
+  id         String   @id @default(cuid())
+  ownerId    String?
+  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name       String
+  sizeBytes  Int
+  mimeType   String
+  storageKey String // path on disk (or S3 key later) — never exposed to the client directly
+  pageCount  Int?
+  createdAt  DateTime @default(now())
+
+  jobsAsInput  ProcessingJob[] @relation("JobInputFile")
+  jobsAsResult ProcessingJob[] @relation("JobResultFile")
+  aiConversations AIConversation[]
+}
+
+model AIConversation {
+  id           String      @id @default(cuid())
+  ownerId      String?
+  owner        User?       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fileId       String
+  file         File        @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  documentText String // extracted PDF text, cached so we don't re-parse on every message
+  createdAt    DateTime    @default(now())
+
+  messages AIMessage[]
+}
+
+model AIMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  createdAt      DateTime       @default(now())
+}
+
+model ProcessingJob {
+  id           String   @id @default(cuid())
+  ownerId      String?
+  owner        User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  toolSlug     String
+  status       String // queued | running | succeeded | failed | cancelled
+  progress     Int      @default(0)
+  settingsJson String // serialized ToolSettings from the frontend
+  errorMessage String?
+  inputFileId  String?
+  inputFile    File?    @relation("JobInputFile", fields: [inputFileId], references: [id])
+  resultFileId String?
+  resultFile   File?    @relation("JobResultFile", fields: [resultFileId], references: [id])
+  createdAt    DateTime @default(now())
+  completedAt  DateTime?
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  ownerId    String
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name       String
+  keyHash    String // sha256 of the full secret — the secret itself is never stored
+  keyPreview String // last 4 chars, safe to display
+  status     String    @default("active") // active | revoked
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
